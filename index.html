@@ -571,9 +571,9 @@
       // top right, pedestrians strolling on the road, hedges,
       // concrete barriers, "PJ" painted on the pavement, and
       // apartment buildings all around. Drag any vehicle just a
-      // little and it immediately drives itself along the road,
-      // out through the exit gate at the top right; the left rail
-      // holds four power-ups.
+      // little and it immediately drives itself in one straight
+      // line out through the exit gate at the top right; the left
+      // rail holds four power-ups.
       // Coordinates are fractions (0..1) of the lot, so the game
       // scales to any screen size.
       // ============================================================
@@ -1072,9 +1072,10 @@
       // ---------- Nudge to drive ----------
       // Press a vehicle and drag it just a little (past a small
       // threshold) and it immediately drives itself to the exit:
-      // it pulls onto the grey road, follows the road the shorter
-      // way around the centre island to the exit road at the top
-      // right, the gate arm lifts, and it drives out of the lot.
+      // it aims straight at the exit gate at the top right and
+      // drives there in one straight line — no turns and no
+      // detours around the centre island — the gate arm lifts as
+      // it arrives, and it drives out of the lot.
       var dragState = null;
       function startDrag(v, evt) {
         if (gameOver || levelComplete || v.driving) return;
@@ -1109,81 +1110,32 @@
       lot.addEventListener('pointercancel', endDrag);
 
       // ---------- Driving to the exit ----------
-      // Road centre-line graph, in fractions of the lot. The ring
-      // road wraps the centre island; J is where the exit road
-      // branches off the top road, and OUT is just past the gate.
-      var ROAD_NODES = {
-        TL: { x: 0.2875, y: 0.3375 }, TR: { x: 0.7425, y: 0.3375 },
-        BR: { x: 0.7425, y: 0.7375 }, BL: { x: 0.2875, y: 0.7375 },
-        J:  { x: 0.9075, y: 0.3375 }
-      };
-      var ROAD_EDGES = {
-        TL: ['TR', 'BL'], TR: ['TL', 'J', 'BR'],
-        BR: ['TR', 'BL'], BL: ['BR', 'TL'], J: ['TR']
-      };
-      var ROAD_SEGS = [['TL', 'TR'], ['TR', 'J'], ['TR', 'BR'], ['BR', 'BL'], ['BL', 'TL']];
+      // Cars go STRAIGHT to the exit. There is no road-following
+      // route any more: the drive is a single straight segment
+      // from wherever the car was parked directly to GATE_OUT,
+      // the point just past the exit gate at the top right
+      // (in fractions of the lot). The car is aimed at that point
+      // before it moves and holds the one heading the whole way,
+      // so it never turns, curves, or loops around the island.
       var GATE_OUT = { x: 0.9075, y: -0.07 };
 
-      // Shortest route between two road junctions (tiny graph, so
-      // a plain Dijkstra pass is plenty).
-      function nodePath(from, to) {
-        var dist = {}, prev = {}, open = Object.keys(ROAD_NODES), k;
-        for (k in ROAD_NODES) dist[k] = Infinity;
-        dist[from] = 0;
-        while (open.length) {
-          var bi = 0;
-          for (var i = 1; i < open.length; i++) if (dist[open[i]] < dist[open[bi]]) bi = i;
-          var u = open.splice(bi, 1)[0];
-          if (u === to) break;
-          ROAD_EDGES[u].forEach(function (w) {
-            var d = dist[u] + Math.hypot(ROAD_NODES[w].x - ROAD_NODES[u].x, ROAD_NODES[w].y - ROAD_NODES[u].y);
-            if (d < dist[w]) { dist[w] = d; prev[w] = u; }
-          });
-        }
-        var path = [to], cur = to, guard = 0;
-        while (cur !== from && prev[cur] !== undefined && guard++ < 12) { cur = prev[cur]; path.unshift(cur); }
-        return path;
-      }
-
-      // Waypoints from a parked spot to out of the gate: straight
-      // to the nearest point on the road, then along the road the
-      // shorter way (try both ends of that road stretch) to the
-      // exit junction, then north through the gate.
+      // The whole "route" is just two points — the parked spot
+      // and the exit — so the drive between them is one straight
+      // line by construction.
       function exitPath(px, py) {
-        var best = null;
-        ROAD_SEGS.forEach(function (seg) {
-          var a = ROAD_NODES[seg[0]], b = ROAD_NODES[seg[1]];
-          var abx = b.x - a.x, aby = b.y - a.y;
-          var len2 = abx * abx + aby * aby;
-          var tt = len2 ? ((px - a.x) * abx + (py - a.y) * aby) / len2 : 0;
-          tt = Math.max(0, Math.min(1, tt));
-          var ex = a.x + abx * tt, ey = a.y + aby * tt;
-          var d = Math.hypot(px - ex, py - ey);
-          if (!best || d < best.d) best = { d: d, ex: ex, ey: ey, ends: seg };
-        });
-        var options = best.ends.map(function (endKey) {
-          var keys = nodePath(endKey, 'J');
-          var pts = [{ x: px, y: py }, { x: best.ex, y: best.ey }];
-          keys.forEach(function (k) { pts.push({ x: ROAD_NODES[k].x, y: ROAD_NODES[k].y }); });
-          pts.push({ x: GATE_OUT.x, y: GATE_OUT.y });
-          var total = 0;
-          for (var i = 0; i < pts.length - 1; i++) total += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
-          return { pts: pts, total: total };
-        });
-        options.sort(function (a, b) { return a.total - b.total; });
-        // Drop waypoints that sit on top of each other.
-        var out = [];
-        options[0].pts.forEach(function (p) {
-          var lastP = out[out.length - 1];
-          if (!lastP || Math.hypot(p.x - lastP.x, p.y - lastP.y) > 0.001) out.push(p);
-        });
-        return out;
+        return [{ x: px, y: py }, { x: GATE_OUT.x, y: GATE_OUT.y }];
       }
 
       function driveToExit(v) {
         if (v.driving) return;
         var pts = exitPath(v.x, v.y);
         if (pts.length < 2) return;
+        // Aim the car straight at the exit before it sets off:
+        // one fixed heading (the same atan2 convention the old
+        // steering used, so 0deg still means facing up the page),
+        // kept for the entire drive.
+        v.straightRot = Math.atan2(GATE_OUT.x - v.x, -(GATE_OUT.y - v.y)) * 180 / Math.PI;
+        v.rot = v.straightRot;
         v.driving = true;
         v.el.classList.add('driving');
         moveCount++;
@@ -1208,14 +1160,12 @@
           var f = segs[idx] ? (dist - acc) / segs[idx] : 0;
           v.x = a.x + (b.x - a.x) * f;
           v.y = a.y + (b.y - a.y) * f;
-          // Steer smoothly toward the direction of travel.
-          var dx = b.x - a.x, dy = b.y - a.y;
-          if (dx || dy) {
-            var target = Math.atan2(dx, -dy) * 180 / Math.PI;
-            var diff = ((target - v.rot + 540) % 360) - 180;
-            v.rot += diff * Math.min(1, dt * 10);
-          }
-          if (idx === segs.length - 1) gateArm.classList.add('open');   // last leg: out through the gate
+          // Go straight: hold the heading the car was aimed with
+          // when it set off — no steering and no turning at all
+          // during the drive.
+          v.rot = v.straightRot;
+          // Lift the gate arm as the car reaches the gate.
+          if (v.y < 0.30) gateArm.classList.add('open');
           render(v);
           checkPedHit(v);   // hitting a pedestrian ends the game
           if (gameOver) { v.driveRaf = null; return; }
