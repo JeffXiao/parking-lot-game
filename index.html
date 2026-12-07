@@ -1,0 +1,1387 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>Parking Lot Game</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      * { box-sizing: border-box; }
+      :root {
+        --panel: #fffdf0;
+        --panel-2: #fff3c4;
+        --ink: #243044;
+        --line: #e6cf8a;
+        --accent: #ff5a1f;
+        --accent-dark: #d9430d;
+        --blue: #1a86c9;
+        --green: #1e9e4a;
+        --pavement: #d9d3c0;
+        --road: #93999e;
+        --shadow: 0 10px 30px rgba(120, 84, 10, .20);
+      }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: linear-gradient(180deg, #fdf3c9 0%, #d9efb8 100%);
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+        min-height: 100vh;
+      }
+      .wrap { max-width: 1240px; margin: 0 auto; padding: 12px 14px 26px; }
+
+      /* ---------- Top bar: restart + cart | LEVEL banner | sound, language, pause ---------- */
+      .topbar {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 10px; flex-wrap: wrap; margin-bottom: 10px;
+      }
+      .tb-group { display: flex; gap: 8px; align-items: center; }
+      .level-banner {
+        font-family: "Baloo 2", "Nunito", sans-serif; font-weight: 800;
+        font-size: clamp(1.15rem, 3.4vw, 1.9rem); letter-spacing: .06em;
+        color: var(--blue); text-shadow: 0 2px 0 #fff;
+        background: linear-gradient(180deg, #ffeec0, #ffd97a);
+        border: 3px solid #d9a94f; border-radius: 14px;
+        outline: 2px dashed rgba(146, 96, 16, .55); outline-offset: -7px;
+        padding: 5px 26px 7px; box-shadow: var(--shadow); white-space: nowrap;
+      }
+      .level-banner span { color: var(--accent-dark); }
+      button.icon-btn {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 42px; height: 42px; min-height: 42px; padding: 0; cursor: pointer;
+        border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
+        font-family: inherit;
+      }
+      button.icon-btn:hover { filter: brightness(1.04); }
+      button.icon-btn.primary { background: var(--accent); border-color: var(--accent-dark); color: #fff; }
+      button.icon-btn.primary:hover { background: var(--accent-dark); }
+      button.icon-btn:focus-visible, .vehicle:focus-visible, .power-btn:focus-visible { outline: 3px solid #f2b705; outline-offset: 2px; }
+      button.icon-btn svg { width: 22px; height: 22px; display: block; }
+      button.icon-btn .ic-off { display: none; }
+      button.icon-btn.muted .ic-on { display: none; }
+      button.icon-btn.muted .ic-off { display: block; }
+      #pauseBtn .ic-play { display: none; }
+      #pauseBtn.is-paused .ic-pause { display: none; }
+      #pauseBtn.is-paused .ic-play { display: block; }
+
+      /* ---------- Slim stats bar ---------- */
+      .statsbar {
+        display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center;
+        background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+        padding: 8px 14px; box-shadow: var(--shadow); margin-bottom: 12px;
+      }
+      .stat { font-weight: 800; font-size: .95rem; white-space: nowrap; }
+      .stat span { color: var(--accent); font-size: 1.15rem; font-family: "Baloo 2", sans-serif; }
+      .stat.green span { color: var(--green); }
+
+      /* ---------- Play area: power-up rail + lot ---------- */
+      .play-area { display: flex; gap: 12px; align-items: flex-start; }
+      .power-rail { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+      .power-btn {
+        width: 54px; height: 54px; min-height: 54px; padding: 0; cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center;
+        background: var(--panel); border: 2px solid var(--line); border-radius: 14px;
+        color: var(--ink); box-shadow: var(--shadow); font-family: inherit;
+      }
+      .power-btn:hover { filter: brightness(1.03); }
+      .power-btn.active { background: #ffe29a; border-color: var(--accent); }
+      .power-btn svg { width: 32px; height: 32px; display: block; }
+
+      .lot-frame {
+        flex: 1; min-width: 0;
+        background: linear-gradient(180deg, #7ed957, #43a832);
+        border-radius: 24px; padding: 14px; box-shadow: var(--shadow);
+        border: 4px solid #e9c46a;
+      }
+      #lot {
+        position: relative; width: 100%; aspect-ratio: 4 / 3;
+        background:
+          radial-gradient(circle at 12% 22%, rgba(255,214,90,.12) 0 60px, transparent 61px),
+          radial-gradient(circle at 88% 78%, rgba(120,220,120,.10) 0 70px, transparent 71px),
+          repeating-linear-gradient(0deg, rgba(120,96,40,.04) 0 3px, transparent 3px 7px),
+          var(--pavement);
+        border: 3px solid #cbb26a;
+        border-radius: 14px; overflow: hidden;
+        touch-action: none; user-select: none; -webkit-user-select: none;
+      }
+      #lot .bldg, #lot .road, #lot .road-line, #lot .island, #lot .island-hedge,
+      #lot .hedge, #lot .cbar, #lot .pj, #lot .gate { pointer-events: none; }
+
+      /* Apartment buildings and townhouses around the lot */
+      .bldg { position: absolute; z-index: 2; border: 2px solid rgba(60,35,20,.35); border-radius: 3px; }
+      .bldg.brick {
+        background:
+          repeating-linear-gradient(90deg, rgba(255,240,200,.9) 0 9px, transparent 9px 25px),
+          repeating-linear-gradient(0deg, rgba(255,240,200,.9) 0 7px, transparent 7px 19px),
+          linear-gradient(180deg, #c07a58, #a85f43);
+      }
+      .bldg.beige {
+        background:
+          repeating-linear-gradient(90deg, rgba(96,74,50,.5) 0 9px, transparent 9px 25px),
+          repeating-linear-gradient(0deg, rgba(96,74,50,.5) 0 7px, transparent 7px 19px),
+          linear-gradient(180deg, #ecd9ab, #dec491);
+      }
+
+      /* Grey road wrapping the centre island, plus the exit road */
+      .road { position: absolute; z-index: 0; background: var(--road); }
+      .road.r-top    { left: 24.5%; top: 30%;  width: 72%;   height: 7.5%; }
+      .road.r-bottom { left: 24.5%; top: 70%;  width: 54%;   height: 7.5%; }
+      .road.r-left   { left: 24.5%; top: 30%;  width: 8.5%;  height: 47.5%; }
+      .road.r-right  { left: 70%;   top: 30%;  width: 8.5%;  height: 47.5%; }
+      .road.r-exit   { left: 85%;   top: 4%;   width: 11.5%; height: 26.5%; }
+      .road-line { position: absolute; z-index: 1; opacity: .85; }
+      .road-line.h { height: 3px; background: repeating-linear-gradient(90deg, #f5d90a 0 14px, transparent 14px 26px); }
+      .road-line.v { width: 3px; background: repeating-linear-gradient(180deg, #f5d90a 0 14px, transparent 14px 26px); }
+      .road-line.rl-top    { left: 24.5%; width: 72%;   top: 33.6%; }
+      .road-line.rl-bottom { left: 24.5%; width: 54%;   top: 73.6%; }
+      .road-line.rl-left   { left: 28.6%; top: 30%; height: 47.5%; }
+      .road-line.rl-right  { left: 74.1%; top: 30%; height: 47.5%; }
+      .road-line.rl-exit   { left: 90.6%; top: 4%;  height: 26.5%; }
+
+      /* Centre island of parked cars, ringed by a green hedge */
+      .island-hedge {
+        position: absolute; z-index: 1; left: 32.1%; top: 36.4%; width: 38.8%; height: 34.7%;
+        border-radius: 14px;
+        background:
+          radial-gradient(circle at 24% 34%, #8be000 0 6px, transparent 7px),
+          radial-gradient(circle at 58% 62%, #58b368 0 8px, transparent 9px),
+          radial-gradient(circle at 82% 36%, #3d9142 0 6px, transparent 7px),
+          linear-gradient(180deg, #6fbf5a, #4da344);
+      }
+      .island {
+        position: absolute; z-index: 1; left: 33%; top: 37.5%; width: 37%; height: 32.5%;
+        border-radius: 10px; background: var(--pavement);
+        box-shadow: inset 0 0 0 2px rgba(120,96,40,.18);
+      }
+      .hedge {
+        position: absolute; z-index: 1; border-radius: 99px;
+        background:
+          radial-gradient(circle at 30% 40%, #8be000 0 5px, transparent 6px),
+          radial-gradient(circle at 65% 60%, #58b368 0 7px, transparent 8px),
+          linear-gradient(180deg, #5dbb4f, #3d9142);
+      }
+      .hedge.h-bottom { left: 30%; bottom: 8.6%; width: 44%; height: 2.6%; }
+
+      /* Concrete barriers with a red stripe */
+      .cbar {
+        position: absolute; z-index: 2; width: 3.6%; height: 1.7%;
+        background: linear-gradient(180deg, #cfd4d8, #a7adb3);
+        border: 1.5px solid #7d838a; border-radius: 2px;
+      }
+      .cbar::after { content: ""; position: absolute; left: 0; right: 0; top: 38%; height: 26%; background: #e53935; opacity: .85; }
+
+      /* "PJ" painted on the pavement */
+      .pj {
+        position: absolute; z-index: 1; font-family: "Baloo 2", sans-serif; font-weight: 800;
+        color: rgba(255,255,255,.55); line-height: 1;
+      }
+      .pj.pj1 { left: 27%; top: 70.6%; font-size: clamp(16px, 3vw, 34px); transform: rotate(-3deg); }
+      .pj.pj2 { left: 71.2%; top: 52%; font-size: clamp(12px, 2.2vw, 24px); transform: rotate(90deg); }
+
+      /* Exit gate at the top right: posts, striped arm, red EXIT sign */
+      .gate { position: absolute; z-index: 4; left: 84.6%; top: 0.4%; width: 12.2%; height: 10.5%; }
+      .gate-post { position: absolute; bottom: 4%; width: 7%; height: 54%; background: #37474f; border-radius: 2px; }
+      .gate-post.gp-l { left: 1%; }
+      .gate-post.gp-r { right: 1%; }
+      .gate-arm {
+        position: absolute; left: 3%; bottom: 40%; width: 94%; height: 17%;
+        border-radius: 3px; border: 1.5px solid rgba(0,0,0,.35);
+        background: repeating-linear-gradient(45deg, #e53935 0 8px, #ffffff 8px 16px);
+        transform-origin: 3% 50%; transition: transform .6s ease;
+      }
+      .gate-arm.open { transform: rotate(-58deg); }
+      .gate-sign {
+        position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+        background: #e53935; color: #fff; font-family: "Baloo 2", sans-serif; font-weight: 800;
+        font-size: clamp(9px, 1.4vw, 15px); letter-spacing: .08em; padding: 1px 8px; border-radius: 4px;
+      }
+
+      /* Pedestrians strolling on the grey road — hazards to avoid.
+         Deliberately much smaller than a car (cars are ~2.4% wide):
+         a person is only a little over half a car's width. */
+      .ped { position: absolute; z-index: 6; width: 14px; height: 21px; pointer-events: none; }
+      .ped svg {
+        width: 100%; height: 100%; display: block;
+        filter: drop-shadow(0 2px 2px rgba(0,0,0,.3));
+        animation: pedBob .45s ease-in-out infinite alternate;
+      }
+      .ped.x { animation: pedWalkX var(--d, 30s) ease-in-out infinite alternate; }
+      .ped.y { animation: pedWalkY var(--d, 30s) ease-in-out infinite alternate; }
+      @keyframes pedWalkX { from { left: var(--a); } to { left: var(--b); } }
+      @keyframes pedWalkY { from { top: var(--a); } to { top: var(--b); } }
+      @keyframes pedBob { from { transform: translateY(0); } to { transform: translateY(-2px); } }
+      #lot.paused .ped, #lot.yield .ped,
+      #lot.paused .ped svg, #lot.yield .ped svg { animation-play-state: paused; }
+      @media (prefers-reduced-motion: reduce) {
+        .ped, .ped svg { animation: none; }
+      }
+
+      .pause-badge {
+        position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 35;
+        background: rgba(18,22,26,.9); color: #fff; font-weight: 800; font-size: .9rem;
+        padding: 6px 14px; border-radius: 99px; display: none; pointer-events: none;
+      }
+      #lot.paused .pause-badge { display: block; }
+
+      /* ---------- Crash scene + game over ---------- */
+      /* When a driving car hits a pedestrian the whole lot freezes:
+         every walker stops, the hit walker topples over, and the
+         car that hit them sits tilted with a shaking body. */
+      #lot.crashed .ped, #lot.crashed .ped svg { animation-play-state: paused; }
+      .ped.hit { z-index: 33; }
+      .ped.hit svg {
+        animation: none;
+        transform: rotate(84deg) translateY(3px);
+        transform-origin: 50% 70%;
+        filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)) saturate(.75);
+      }
+      .vehicle.crashed-vehicle { z-index: 32; pointer-events: none; }
+      .vehicle.crashed-vehicle svg { animation: crashShake .5s ease-in-out 2; }
+      @keyframes crashShake {
+        0%, 100% { transform: translateX(0) rotate(0deg); }
+        25% { transform: translateX(-3px) rotate(-4deg); }
+        55% { transform: translateX(3px) rotate(3deg); }
+        80% { transform: translateX(-2px) rotate(-2deg); }
+      }
+      /* Starburst, smoke and stars that pop at the impact point */
+      #crashBurst {
+        position: absolute; z-index: 38; width: 150px; height: 120px;
+        transform: translate(-50%, -58%); display: none; pointer-events: none;
+        text-align: center;
+      }
+      #crashBurst.show { display: block; }
+      .burst-shape {
+        position: absolute; left: 50%; top: 26px; transform: translateX(-50%) rotate(-7deg);
+        background: #ffd21f; color: #c62828;
+        font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 1.35rem; letter-spacing: .04em;
+        padding: 10px 18px 12px; border: 3px solid #e53935;
+        clip-path: polygon(50% 0%, 61% 14%, 78% 6%, 82% 22%, 98% 24%, 90% 40%, 100% 52%, 86% 60%, 90% 78%, 74% 78%, 68% 94%, 54% 84%, 40% 96%, 34% 80%, 16% 88%, 16% 70%, 0% 62%, 12% 50%, 2% 36%, 18% 30%, 20% 12%, 36% 18%);
+        animation: burstPop .45s cubic-bezier(.2, 1.6, .4, 1) both;
+      }
+      @keyframes burstPop {
+        from { transform: translateX(-50%) rotate(-7deg) scale(.2); opacity: 0; }
+        to { transform: translateX(-50%) rotate(-7deg) scale(1); opacity: 1; }
+      }
+      .burst-star {
+        position: absolute; color: #ff8f00; font-size: 20px; line-height: 1;
+        text-shadow: 0 1px 0 #fff; animation: burstPop .4s ease both;
+      }
+      .burst-star.st1 { left: 6px; top: 8px; }
+      .burst-star.st2 { right: 8px; top: 2px; font-size: 16px; animation-delay: .06s; }
+      .burst-star.st3 { right: 20px; bottom: 8px; font-size: 15px; animation-delay: .12s; }
+      .smoke {
+        position: absolute; border-radius: 50%;
+        background: radial-gradient(circle at 40% 40%, rgba(255,255,255,.95), rgba(160,160,160,.75) 70%);
+        animation: smokeRise 1.5s ease-out infinite;
+      }
+      .smoke.s1 { left: 26px; top: 62px; width: 22px; height: 22px; }
+      .smoke.s2 { left: 52px; top: 70px; width: 30px; height: 30px; animation-delay: .35s; }
+      .smoke.s3 { left: 84px; top: 62px; width: 19px; height: 19px; animation-delay: .7s; }
+      @keyframes smokeRise {
+        from { transform: translateY(6px) scale(.7); opacity: 0; }
+        35% { opacity: .95; }
+        to { transform: translateY(-16px) scale(1.25); opacity: 0; }
+      }
+      /* Game-over panel that follows the crash scene.
+         Fixed to the viewport (not the lot) so it always stays
+         dead-centre on screen, never clipped by the lot's
+         overflow or pushed off by page scroll. */
+      #gameOverOverlay {
+        position: fixed; inset: 0; z-index: 999;
+        background: rgba(24, 18, 8, .68);
+        display: none; align-items: center; justify-content: center;
+        padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+        overflow-y: auto;
+      }
+      #gameOverOverlay.show { display: flex; }
+      .game-over-card {
+        background: var(--panel); border: 4px solid #e53935; border-radius: 20px;
+        box-shadow: 0 18px 44px rgba(0,0,0,.45);
+        padding: 22px 30px 26px; text-align: center; max-width: 430px; width: 100%;
+        max-height: calc(100dvh - 32px); overflow-y: auto; margin: auto;
+        animation: cardPop .35s ease both;
+      }
+      @keyframes cardPop {
+        from { transform: scale(.85); opacity: 0; }
+        to { transform: scale(1); opacity: 1; }
+      }
+      .go-crash-label {
+        display: inline-block; background: #e53935; color: #fff;
+        font-family: "Baloo 2", sans-serif; font-weight: 800; letter-spacing: .08em;
+        font-size: .95rem; padding: 3px 14px 5px; border-radius: 99px; transform: rotate(-3deg);
+      }
+      .go-title {
+        font-family: "Baloo 2", sans-serif; font-weight: 800;
+        font-size: clamp(2rem, 6vw, 2.9rem); line-height: 1.05; color: var(--ink); margin: 10px 0 6px;
+      }
+      .go-msg { font-weight: 800; font-size: 1.05rem; margin: 0 0 4px; }
+      .go-sub { font-weight: 600; color: #5b6572; margin: 0 0 18px; }
+      #gameOverRestart {
+        font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 1.1rem;
+        background: var(--accent); color: #fff; border: 2px solid var(--accent-dark);
+        border-radius: 12px; padding: 10px 28px; min-height: 48px; cursor: pointer;
+      }
+      #gameOverRestart:hover { background: var(--accent-dark); }
+      #gameOverRestart:focus-visible { outline: 3px solid #f2b705; outline-offset: 2px; }
+      @media (prefers-reduced-motion: reduce) {
+        .vehicle.crashed-vehicle svg, .burst-shape, .burst-star, .game-over-card, .level-complete-card { animation: none; }
+        .smoke { animation: none; opacity: .7; }
+      }
+
+      .bush { position: absolute; z-index: 1; border-radius: 50%; pointer-events: none;
+        background: radial-gradient(circle at 32% 30%, #b7f07d 0 18%, #6fd14f 42%, #2f9e2f 78%, #1e7a24 100%);
+        box-shadow: inset -6px -8px 0 rgba(0,80,0,.18), 0 3px 6px rgba(60,90,20,.25); }
+
+      /* One painted stall behind every parked vehicle */
+      .stall { position: absolute; z-index: 1; transform: translate(-50%,-50%); pointer-events: none;
+        border: 2px solid rgba(255,255,255,.75); border-radius: 3px; background: rgba(255,255,255,.10); }
+
+      .vehicle {
+        position: absolute; z-index: 5; transform: translate(-50%, -50%);
+        cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent;
+        filter: drop-shadow(0 4px 4px rgba(90,64,10,.35));
+        min-height: 0; padding: 0; border: none; background: none;
+      }
+      .vehicle:active { cursor: grabbing; }
+      .vehicle.dragging { z-index: 30; filter: drop-shadow(0 12px 12px rgba(0,0,0,.5)); cursor: grabbing; }
+      .vehicle.driving { z-index: 28; pointer-events: none; filter: drop-shadow(0 8px 8px rgba(0,0,0,.45)); }
+      .vehicle svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+
+      #toast {
+        position: absolute; left: 50%; top: 12px; transform: translate(-50%, -8px); z-index: 40;
+        background: rgba(18,22,26,.92); color: #fff; font-weight: 800; font-size: .95rem;
+        padding: 9px 16px; border-radius: 99px; opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease;
+        max-width: 92%; text-align: center;
+      }
+      #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+      /* Beginner tip bar — only shown on early levels */
+      .tip-bar {
+        background: #e8f7e9; border: 1.5px dashed #43a832; border-radius: 12px;
+        padding: 8px 14px; margin-bottom: 12px; font-weight: 700; font-size: .95rem;
+        color: #1b4d1f; display: none;
+      }
+      .tip-bar.show { display: block; }
+      .tip-bar strong { color: #d9430d; }
+
+      /* ---------- Level complete ---------- */
+      #levelCompleteOverlay {
+        position: fixed; inset: 0; z-index: 999;
+        background: rgba(18, 42, 18, .68);
+        display: none; align-items: center; justify-content: center;
+        padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+        overflow-y: auto;
+      }
+      #levelCompleteOverlay.show { display: flex; }
+      .level-complete-card {
+        background: var(--panel); border: 4px solid #43a832; border-radius: 20px;
+        box-shadow: 0 18px 44px rgba(0,0,0,.45);
+        padding: 22px 30px 26px; text-align: center; max-width: 460px; width: 100%;
+        max-height: calc(100dvh - 32px); overflow-y: auto; margin: auto;
+        animation: cardPop .35s ease both;
+      }
+      .lc-badge {
+        display: inline-block; background: #43a832; color: #fff;
+        font-family: "Baloo 2", sans-serif; font-weight: 800; letter-spacing: .06em;
+        font-size: .95rem; padding: 3px 14px 5px; border-radius: 99px;
+      }
+      .lc-title {
+        font-family: "Baloo 2", sans-serif; font-weight: 800;
+        font-size: clamp(1.9rem, 5.5vw, 2.7rem); line-height: 1.05; color: var(--ink); margin: 10px 0 6px;
+      }
+      .lc-msg { font-weight: 800; font-size: 1.05rem; margin: 0 0 4px; }
+      .lc-sub { font-weight: 600; color: #5b6572; margin: 0 0 18px; line-height: 1.45; }
+      #nextLevelBtn {
+        font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 1.1rem;
+        background: var(--green); color: #fff; border: 2px solid #157a33;
+        border-radius: 12px; padding: 10px 28px; min-height: 48px; cursor: pointer;
+      }
+      #nextLevelBtn:hover { filter: brightness(1.07); }
+      #nextLevelBtn:focus-visible { outline: 3px solid #f2b705; outline-offset: 2px; }
+
+      /* White pill banner along the bottom */
+      .solved-pill {
+        margin: 14px auto 0; width: fit-content; max-width: 92%;
+        background: #ffffff; border: 1px solid #e3ddcf; border-radius: 99px;
+        padding: 9px 24px; text-align: center;
+        font-weight: 800; font-size: clamp(.95rem, 2.4vw, 1.15rem); color: var(--ink);
+        box-shadow: var(--shadow);
+      }
+
+      @media (max-width: 640px) {
+        .wrap { padding: 12px 10px 26px; }
+        .topbar { justify-content: center; }
+        .level-banner { order: -1; width: 100%; text-align: center; }
+        .play-area { flex-direction: column; }
+        .power-rail { flex-direction: row; justify-content: center; width: 100%; padding-top: 0; }
+        .lot-frame { padding: 7px; border-radius: 16px; width: 100%; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="topbar">
+        <div class="tb-group">
+          <button class="icon-btn primary" id="resetBtn" type="button" aria-label="Restart" title="Restart">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+          </button>
+          <button class="icon-btn" id="cartBtn" type="button" aria-label="Cart" title="Cart">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+          </button>
+        </div>
+        <div class="level-banner" id="levelBanner">LEVEL <span id="levelNum">1</span></div>
+        <div class="tb-group">
+          <button class="icon-btn" id="soundBtn" type="button" aria-pressed="true" aria-label="Sound on" title="Sound on">
+            <svg class="ic-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>
+            <svg class="ic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><line x1="16" y1="9" x2="22" y2="15"/><line x1="22" y1="9" x2="16" y2="15"/></svg>
+          </button>
+          <button class="icon-btn" id="langBtn" type="button" aria-label="Switch language" title="Switch language">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          </button>
+          <button class="icon-btn" id="pauseBtn" type="button" aria-pressed="false" aria-label="Pause" title="Pause">
+            <svg class="ic-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+            <svg class="ic-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="statsbar" aria-label="Game status">
+        <div class="stat green"><span class="lbl" id="lblParked">Parked</span> <span id="statParked">0</span></div>
+        <div class="stat"><span class="lbl" id="lblCars">Cars</span> <span id="statCars">0</span></div>
+        <div class="stat"><span class="lbl" id="lblTrucks">Trucks</span> <span id="statTrucks">0</span></div>
+        <div class="stat"><span class="lbl" id="lblMoves">Moves</span> <span id="statMoves">0</span></div>
+        <div class="stat"><span class="lbl" id="lblDifficulty">Difficulty</span> <span id="statDifficulty">Beginner</span></div>
+        <div class="stat"><span class="lbl" id="lblGoal">To clear</span> <span id="statGoal">14</span></div>
+      </div>
+
+      <div class="tip-bar" id="levelTip"></div>
+
+      <div class="play-area">
+        <div class="power-rail" role="group" aria-label="Power-ups">
+          <button class="power-btn" id="gateBtn" type="button" aria-pressed="false" aria-label="Gate barrier" title="Gate barrier">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="20" width="5" height="22" rx="1.5" fill="#37474f"/><rect x="3" y="40" width="11" height="4" rx="1.5" fill="#37474f"/><g transform="rotate(-18 11 20)"><rect x="9" y="16" width="34" height="7" rx="3" fill="#e53935"/><rect x="17" y="16" width="5" height="7" fill="#ffffff"/><rect x="27" y="16" width="5" height="7" fill="#ffffff"/><rect x="37" y="16" width="5" height="7" fill="#ffffff"/></g><circle cx="8.5" cy="18" r="3" fill="#f2b705" stroke="#37474f" stroke-width="1.5"/></svg>
+          </button>
+          <button class="power-btn" id="elderBtn" type="button" aria-pressed="false" aria-label="Pedestrian yield" title="Pedestrian yield">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="21" cy="8" r="5" fill="#f2c79b"/><path d="M16 8a5 5 0 0 1 10 0z" fill="#e8e8e8"/><path d="M17 15q4-3 8 0l2 12h-12z" fill="#b565a7"/><rect x="17.5" y="27" width="4" height="12" rx="2" fill="#5d4037"/><rect x="23.5" y="27" width="4" height="12" rx="2" fill="#5d4037"/><line x1="29" y1="19" x2="34" y2="39" stroke="#8d5524" stroke-width="2.6" stroke-linecap="round"/><path d="M26 17l4 3" stroke="#f2c79b" stroke-width="3" stroke-linecap="round"/></svg>
+          </button>
+          <button class="power-btn" id="hammerBtn" type="button" aria-pressed="false" aria-label="Hammer" title="Hammer">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(45 24 24)"><rect x="12" y="6" width="24" height="11" rx="3" fill="#78909c" stroke="#546e7a" stroke-width="2"/><rect x="21.5" y="17" width="5" height="24" rx="2.4" fill="#b07a45" stroke="#8d5a2b" stroke-width="1.6"/></g></svg>
+          </button>
+          <button class="power-btn" id="bullBtn" type="button" aria-pressed="false" aria-label="Bulldozer" title="Bulldozer">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M38 12h6v22h-6z" fill="#90a4ae" stroke="#607d8b" stroke-width="1.6"/><path d="M36 20l-6-3" stroke="#607d8b" stroke-width="3" stroke-linecap="round"/><rect x="14" y="16" width="17" height="12" rx="2" fill="#f2b705" stroke="#c78f04" stroke-width="1.6"/><rect x="18" y="7" width="10" height="9" rx="1.5" fill="#f2b705" stroke="#c78f04" stroke-width="1.6"/><rect x="20.5" y="9.5" width="5" height="5" fill="#7dd3fc"/><rect x="6" y="28" width="30" height="9" rx="4.5" fill="#37474f"/><circle cx="13" cy="32.5" r="2.6" fill="#90a4ae"/><circle cx="21" cy="32.5" r="2.6" fill="#90a4ae"/><circle cx="29" cy="32.5" r="2.6" fill="#90a4ae"/></svg>
+          </button>
+        </div>
+
+        <div class="lot-frame">
+          <div id="lot" aria-label="Parking lot play area">
+            <div class="road r-top"></div>
+            <div class="road r-bottom"></div>
+            <div class="road r-left"></div>
+            <div class="road r-right"></div>
+            <div class="road r-exit"></div>
+            <div class="road-line h rl-top"></div>
+            <div class="road-line h rl-bottom"></div>
+            <div class="road-line v rl-left"></div>
+            <div class="road-line v rl-right"></div>
+            <div class="road-line v rl-exit"></div>
+
+            <div class="island-hedge"></div>
+            <div class="island"></div>
+            <div class="hedge h-bottom"></div>
+
+            <div class="bldg brick" style="left:0;top:0;width:56%;height:8.5%"></div>
+            <div class="bldg beige" style="left:58.5%;top:0;width:25%;height:8.5%"></div>
+            <div class="bldg beige" style="left:0;top:22%;width:4.2%;height:30%"></div>
+            <div class="bldg brick" style="left:0;top:56%;width:4.2%;height:28%"></div>
+            <div class="bldg brick" style="right:0;top:16%;width:4.2%;height:22%"></div>
+            <div class="bldg beige" style="right:0;top:44%;width:4.2%;height:30%"></div>
+            <div class="bldg beige" style="left:5%;bottom:0;width:34%;height:7.5%"></div>
+            <div class="bldg brick" style="left:57%;bottom:0;width:38%;height:7.5%"></div>
+
+            <div class="cbar" style="left:81%;top:11.5%"></div>
+            <div class="cbar" style="left:21.5%;top:28.2%"></div>
+            <div class="cbar" style="left:79.5%;top:78.6%"></div>
+            <div class="cbar" style="left:19%;top:78.6%"></div>
+
+            <div class="pj pj1">PJ</div>
+            <div class="pj pj2">PJ</div>
+
+            <div class="gate" aria-hidden="true">
+              <div class="gate-sign">EXIT</div>
+              <div class="gate-post gp-l"></div>
+              <div class="gate-post gp-r"></div>
+              <div class="gate-arm" id="gateArm"></div>
+            </div>
+
+            <div class="pause-badge" id="pauseBadge">Paused</div>
+            <div id="toast" role="status"></div>
+
+            <div id="crashBurst" aria-hidden="true">
+              <div class="burst-shape" id="crashWord">CRASH!</div>
+              <div class="burst-star st1">&#9733;</div>
+              <div class="burst-star st2">&#9733;</div>
+              <div class="burst-star st3">&#9733;</div>
+              <div class="smoke s1"></div>
+              <div class="smoke s2"></div>
+              <div class="smoke s3"></div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <div class="solved-pill" id="solvedPill">Solved by 1.00% Players</div>
+
+    </div>
+
+    <!-- Viewport-centred popups: kept outside #lot so the lot's
+         overflow:hidden can never clip them, and position:fixed
+         keeps them in the middle of the screen at any scroll. -->
+    <div id="gameOverOverlay" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle">
+      <div class="game-over-card">
+        <div class="go-crash-label" id="goCrashLabel">CRASH!</div>
+        <div class="go-title" id="gameOverTitle">GAME OVER</div>
+        <p class="go-msg" id="gameOverMsg">Oh no — the car hit a pedestrian!</p>
+        <p class="go-sub" id="gameOverSub">Watch out for people walking on the road.</p>
+        <button id="gameOverRestart" type="button">Play Again</button>
+      </div>
+    </div>
+
+    <div id="levelCompleteOverlay" role="dialog" aria-modal="true" aria-labelledby="levelCompleteTitle">
+      <div class="level-complete-card">
+        <div class="lc-badge" id="lcBadge">★ LEVEL COMPLETE ★</div>
+        <div class="lc-title" id="levelCompleteTitle">Level 1 Complete!</div>
+        <p class="lc-msg" id="levelCompleteMsg">You cleared the whole lot — great driving!</p>
+        <p class="lc-sub" id="levelCompleteSub">Next level has more cars and faster walkers.</p>
+        <button id="nextLevelBtn" type="button">Next Level →</button>
+      </div>
+    </div>
+
+    <script>
+      // ============================================================
+      // Parking Lot Game — Jam Parking Lot, with levels.
+      // A crowded U-shaped city lot: dozens of colourful cars and
+      // trucks parked around a centre island, a grey road wrapping
+      // the island and leading out through one exit gate at the
+      // top right, pedestrians strolling on the road, hedges,
+      // concrete barriers, "PJ" painted on the pavement, and
+      // apartment buildings all around. Drag any vehicle just a
+      // little and it immediately drives itself along the road,
+      // out through the exit gate at the top right; the left rail
+      // holds four power-ups.
+      // Coordinates are fractions (0..1) of the lot, so the game
+      // scales to any screen size.
+      // ============================================================
+
+      var lot = document.getElementById('lot');
+      var toastEl = document.getElementById('toast');
+      var statParked = document.getElementById('statParked');
+      var statCars = document.getElementById('statCars');
+      var statTrucks = document.getElementById('statTrucks');
+      var statMoves = document.getElementById('statMoves');
+      var gateArm = document.getElementById('gateArm');
+      var crashBurst = document.getElementById('crashBurst');
+      var gameOverOverlay = document.getElementById('gameOverOverlay');
+      var levelCompleteOverlay = document.getElementById('levelCompleteOverlay');
+      var pedEls = [];
+      var gameOver = false;
+      var gameOverTimer = null;
+      var levelComplete = false;
+      var levelCompleteTimer = null;
+      // ---- Level & difficulty progression ----
+      // Level 1 is deliberately beginner-friendly: very few cars,
+      // only 2 slow walkers, a slower drive-out speed and a tiny
+      // drag needed to send a car out. Every cleared lot raises
+      // the level by 1 and steps the difficulty up.
+      var currentLevel = 1;
+      function levelConfig(level) {
+        if (level <= 1) return { count: 14,  peds: 2, pedMult: 1.9,  speed: 0.30, dragPx: 8,  forgive: 0.32, diffEn: 'Beginner', diffZh: '初级', solved: '82.40%' };
+        if (level === 2) return { count: 22,  peds: 2, pedMult: 1.65, speed: 0.34, dragPx: 10, forgive: 0.30, diffEn: 'Beginner', diffZh: '初级', solved: '71.20%' };
+        if (level === 3) return { count: 34,  peds: 3, pedMult: 1.45, speed: 0.37, dragPx: 11, forgive: 0.28, diffEn: 'Easy', diffZh: '简单', solved: '58.60%' };
+        if (level === 4) return { count: 48,  peds: 3, pedMult: 1.25, speed: 0.40, dragPx: 12, forgive: 0.26, diffEn: 'Easy', diffZh: '简单', solved: '44.10%' };
+        if (level === 5) return { count: 68,  peds: 4, pedMult: 1.08, speed: 0.42, dragPx: 14, forgive: 0.24, diffEn: 'Medium', diffZh: '中等', solved: '31.75%' };
+        if (level === 6) return { count: 88,  peds: 4, pedMult: 0.96, speed: 0.44, dragPx: 14, forgive: 0.22, diffEn: 'Medium', diffZh: '中等', solved: '22.30%' };
+        if (level === 7) return { count: 110, peds: 5, pedMult: 0.86, speed: 0.46, dragPx: 14, forgive: 0.22, diffEn: 'Hard', diffZh: '困难', solved: '14.80%' };
+        if (level === 8) return { count: 132, peds: 5, pedMult: 0.76, speed: 0.49, dragPx: 14, forgive: 0.22, diffEn: 'Hard', diffZh: '困难', solved: '8.45%' };
+        if (level === 9) return { count: 148, peds: 5, pedMult: 0.68, speed: 0.51, dragPx: 14, forgive: 0.22, diffEn: 'Expert', diffZh: '专家', solved: '3.60%' };
+        // Level 10 and beyond: full lot, walkers keep getting faster.
+        var extra = level - 10;
+        return { count: 158, peds: 5, pedMult: Math.max(0.48, 0.62 - extra * 0.04), speed: Math.min(0.60, 0.53 + extra * 0.02), dragPx: 14, forgive: 0.22, diffEn: 'Expert', diffZh: '专家', solved: '1.00%' };
+      }
+      function defsForLevel(level) {
+        var cfg = levelConfig(level);
+        if (cfg.count >= VEHICLE_DEFS.length) return VEHICLE_DEFS.slice();
+        var out = [], step = VEHICLE_DEFS.length / cfg.count;
+        for (var i = 0; i < cfg.count; i++) out.push(VEHICLE_DEFS[Math.floor(i * step)]);
+        return out;
+      }
+
+      // Paint colours, cycled through the parked blocks so the lot
+      // is as colourful as the picture.
+      var PALETTE = [
+        { color: '#1e88e5', name: 'Blue car' },   { color: '#e53935', name: 'Red car' },
+        { color: '#f4f8fb', name: 'White car' },  { color: '#37474f', name: 'Black car' },
+        { color: '#ffcf00', name: 'Yellow car' }, { color: '#fb8c00', name: 'Orange car' },
+        { color: '#22c55e', name: 'Green car' },  { color: '#8e24aa', name: 'Purple car' },
+        { color: '#00acc1', name: 'Teal car' },   { color: '#ec407a', name: 'Pink car' },
+        { color: '#8d5524', name: 'Brown car' },  { color: '#90a4ae', name: 'Silver car' },
+        { color: '#5e35b1', name: 'Violet car' }, { color: '#00897b', name: 'Mint car' },
+        { color: '#c0ca33', name: 'Lime car' },   { color: '#6d4c41', name: 'Coffee car' }
+      ];
+      var TRUCK_COLORS = ['#fb8c00', '#78909c', '#e53935', '#22c55e', '#f4f8fb', '#8d5524'];
+
+      // Parked blocks forming the U around the centre island:
+      // upright blocks use rot 180 (length running up-and-down the
+      // page) and side blocks use rot 90 (length running across).
+      var VEHICLE_DEFS = (function () {
+        var defs = [];
+        var n = 0;
+        function add(x, y, rot, forceTruck) {
+          var isTruck = forceTruck || (n % 9 === 4);
+          var entry;
+          if (isTruck) {
+            var tc = TRUCK_COLORS[(n >> 2) % TRUCK_COLORS.length];
+            entry = { type: 'truck', color: tc, name: 'Truck' };
+          } else {
+            entry = { type: 'car', color: PALETTE[n % PALETTE.length].color, name: PALETTE[n % PALETTE.length].name };
+          }
+          defs.push({ type: entry.type, color: entry.color, name: entry.name, rot: rot, x: x, y: y });
+          n++;
+        }
+        function rowX(y, rot, x0, x1, step) { for (var x = x0; x <= x1 + 0.0001; x += step) add(x, y, rot, false); }
+        function colY(x, rot, y0, y1, step) { for (var y = y0; y <= y1 + 0.0001; y += step) add(x, y, rot, false); }
+        // Top band: two long upright rows under the buildings.
+        rowX(0.155, 180, 0.055, 0.600, 0.027);
+        rowX(0.245, 180, 0.055, 0.600, 0.027);
+        // Top-right sideways block, just before the exit road.
+        [0.655, 0.730].forEach(function (x) { [0.145, 0.195, 0.245].forEach(function (y) { add(x, y, 90, false); }); });
+        // Centre island: two upright rows and one sideways row.
+        rowX(0.440, 180, 0.355, 0.677, 0.027);
+        rowX(0.545, 180, 0.355, 0.677, 0.027);
+        rowX(0.650, 90, 0.360, 0.660, 0.050);
+        // Left band: three sideways columns.
+        [0.085, 0.145, 0.205].forEach(function (x) { colY(x, 90, 0.350, 0.878, 0.048); });
+        // Right band: two sideways columns.
+        [0.845, 0.905].forEach(function (x) { colY(x, 90, 0.400, 0.880, 0.048); });
+        // Bottom band: one long upright row.
+        rowX(0.845, 180, 0.260, 0.800, 0.027);
+        return defs;
+      })();
+
+      var vehicles = [];
+      var moveCount = 0;
+      var soundOn = true;
+      var audioCtx = null;
+      var toastTimer = null;
+      var activeTool = null;   // null | 'hammer' | 'bulldozer'
+      var gateOpen = false;
+      var yieldOn = false;
+      var paused = false;
+
+      // ---------- Language (globe icon toggles English / Chinese) ----------
+      var lang = 'en';
+      try { lang = localStorage.getItem('parkingLotLang') || 'en'; } catch (e) {}
+      if (lang !== 'zh') lang = 'en';
+      var I18N = {
+        en: {
+          level: function (n) { return 'LEVEL <span>' + n + '</span>'; },
+          parked: 'Parked', cars: 'Cars', trucks: 'Trucks', moves: 'Moves', difficulty: 'Difficulty', goal: 'To clear',
+          status: 'Game status', lotLabel: 'Parking lot play area',
+          soundOn: 'Sound on', soundOff: 'Sound off', reset: 'Restart',
+          cart: 'Cart', cartEmpty: 'Your cart is empty.',
+          pause: 'Pause', resume: 'Resume', pausedBadge: 'Paused',
+          pausedMsg: 'Paused — the pedestrians stopped.', resumedMsg: 'Resumed.',
+          gateTool: 'Gate barrier', gateOpenMsg: 'Exit gate barrier raised.', gateClosedMsg: 'Exit gate barrier lowered.',
+          elderTool: 'Pedestrian yield', elderOnMsg: 'Pedestrians are yielding — they stopped walking.', elderOffMsg: 'Pedestrians are walking again.',
+          hammerTool: 'Hammer — tap a vehicle to remove it', hammerHint: 'Hammer ready — tap a vehicle to remove it.',
+          bullTool: 'Bulldozer — tap a vehicle to clear its row', bullHint: 'Bulldozer ready — tap a vehicle to clear its whole row.',
+          removed: function (n) { return n === 1 ? 'Removed 1 vehicle.' : 'Removed ' + n + ' vehicles.'; },
+          solved: function (pct) { return 'Solved by ' + pct + ' Players'; },
+          fresh: function (n) { return 'Fresh lot — ' + n + ' vehicles parked and ready.'; },
+          hint: 'Drag a little and it drives to the exit.',
+          crash: 'CRASH!',
+          gameOver: 'GAME OVER',
+          gameOverMsg: 'Oh no — the car hit a pedestrian!',
+          gameOverSub: 'Watch out for people walking on the road.',
+          playAgain: 'Play Again',
+          levelCompleteBadge: '★ LEVEL COMPLETE ★',
+          levelCompleteTitle: function (n) { return 'Level ' + n + ' Complete!'; },
+          levelCompleteMsg: 'You cleared the whole lot — great driving!',
+          levelCompleteSub: function (next, cfg) { return 'Next: Level ' + next + ' — ' + cfg.count + ' vehicles, ' + cfg.peds + ' walkers, a little faster. Difficulty: ' + cfg.diffEn + '.'; },
+          nextLevel: 'Next Level →',
+          tipBeginner: function (cfg) { return '<strong>Beginner friendly:</strong> Only ' + cfg.count + ' vehicles and ' + cfg.peds + ' slow walkers. Wait until the road looks clear, then drag any car a tiny bit — it drives to the exit by itself. Clear all ' + cfg.count + ' to finish the level!'; },
+          tipMid: function (cfg) { return '<strong>Tip:</strong> ' + cfg.count + ' vehicles to clear. Walkers are getting faster — time your drags when the road is clear.'; },
+          clearedToast: function (n, lvl) { return 'Lot cleared in ' + n + ' moves! Level ' + lvl + ' complete.'; }
+        },
+        zh: {
+          level: function (n) { return '等级 <span>' + n + '</span>'; },
+          parked: '已停放', cars: '汽车', trucks: '卡车', moves: '移动次数', difficulty: '难度', goal: '待清理',
+          status: '游戏状态', lotLabel: '停车场游戏区',
+          soundOn: '声音已开', soundOff: '声音已关', reset: '重新开始',
+          cart: '购物车', cartEmpty: '购物车是空的。',
+          pause: '暂停', resume: '继续', pausedBadge: '已暂停',
+          pausedMsg: '已暂停 — 行人停下了。', resumedMsg: '继续游戏。',
+          gateTool: '道闸', gateOpenMsg: '出口道闸已抬起。', gateClosedMsg: '出口道闸已放下。',
+          elderTool: '行人礼让', elderOnMsg: '行人已停下礼让。', elderOffMsg: '行人继续行走。',
+          hammerTool: '锤子 — 点一辆车把它移走', hammerHint: '锤子就绪 — 点一辆车把它移走。',
+          bullTool: '推土机 — 点一辆车清掉整排', bullHint: '推土机就绪 — 点一辆车清掉它那一整排。',
+          removed: function (n) { return '移走了 ' + n + ' 辆车。'; },
+          solved: function (pct) { return '只有 ' + pct + ' 的玩家解出'; },
+          fresh: function (n) { return '新的停车场 — ' + n + ' 辆车已停好。'; },
+          hint: '轻轻一拖，它就会开去出口。',
+          crash: '撞车啦!',
+          gameOver: '游戏结束',
+          gameOverMsg: '糟糕 — 汽车撞到了行人!',
+          gameOverSub: '开车时要注意在路上行走的行人。',
+          playAgain: '再玩一次',
+          levelCompleteBadge: '★ 过关啦 ★',
+          levelCompleteTitle: function (n) { return '第 ' + n + ' 关完成!'; },
+          levelCompleteMsg: '你清空了整个停车场 — 开得真棒!',
+          levelCompleteSub: function (next, cfg) { return '下一关: 第 ' + next + ' 关 — ' + cfg.count + ' 辆车, ' + cfg.peds + ' 位行人, 速度更快一点。难度: ' + cfg.diffZh + '。'; },
+          nextLevel: '下一关 →',
+          tipBeginner: function (cfg) { return '<strong>新手友好:</strong> 只有 ' + cfg.count + ' 辆车和 ' + cfg.peds + ' 位慢速行人。等路上没人时, 轻轻拖一下任意一辆车 — 它会自己开去出口。清掉全部 ' + cfg.count + ' 辆就过关!'; },
+          tipMid: function (cfg) { return '<strong>提示:</strong> 需要清掉 ' + cfg.count + ' 辆车。行人越来越快 — 等路上没人时再拖。'; },
+          clearedToast: function (n, lvl) { return '用了 ' + n + ' 步清空停车场! 第 ' + lvl + ' 关完成。'; }
+        }
+      };
+      var NAME_ZH = { 'Truck': '卡车' };
+      function t() { return I18N[lang]; }
+      function nameOf(name) {
+        if (lang !== 'zh') return name;
+        if (NAME_ZH[name]) return NAME_ZH[name];
+        return name.replace(' car', '汽车');
+      }
+      function updateLevelUI() {
+        var cfg = levelConfig(currentLevel);
+        var s = t();
+        document.getElementById('levelBanner').innerHTML = s.level(currentLevel);
+        var diffEl = document.getElementById('statDifficulty');
+        if (diffEl) diffEl.textContent = lang === 'zh' ? cfg.diffZh : cfg.diffEn;
+        var goalEl = document.getElementById('statGoal');
+        if (goalEl) goalEl.textContent = cfg.count;
+        document.getElementById('solvedPill').textContent = s.solved(cfg.solved);
+        var tip = document.getElementById('levelTip');
+        if (tip) {
+          if (currentLevel <= 3) { tip.innerHTML = s.tipBeginner(cfg); tip.classList.add('show'); }
+          else if (currentLevel <= 5) { tip.innerHTML = s.tipMid(cfg); tip.classList.add('show'); }
+          else { tip.classList.remove('show'); tip.innerHTML = ''; }
+        }
+        // Level-complete overlay texts for the *next* level preview
+        var lcTitle = document.getElementById('levelCompleteTitle');
+        if (lcTitle) lcTitle.textContent = s.levelCompleteTitle(currentLevel);
+        var lcBadge = document.getElementById('lcBadge');
+        if (lcBadge) lcBadge.textContent = s.levelCompleteBadge;
+        var lcMsg = document.getElementById('levelCompleteMsg');
+        if (lcMsg) lcMsg.textContent = s.levelCompleteMsg;
+        var lcSub = document.getElementById('levelCompleteSub');
+        if (lcSub) lcSub.textContent = s.levelCompleteSub(currentLevel + 1, levelConfig(currentLevel + 1));
+        var nlBtn = document.getElementById('nextLevelBtn');
+        if (nlBtn) nlBtn.textContent = s.nextLevel;
+      }
+      function applyLang() {
+        var s = t();
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+        updateLevelUI();
+        document.getElementById('pauseBadge').textContent = s.pausedBadge;
+        document.getElementById('crashWord').textContent = s.crash;
+        document.getElementById('goCrashLabel').textContent = s.crash;
+        document.getElementById('gameOverTitle').textContent = s.gameOver;
+        document.getElementById('gameOverMsg').textContent = s.gameOverMsg;
+        document.getElementById('gameOverSub').textContent = s.gameOverSub;
+        document.getElementById('gameOverRestart').textContent = s.playAgain;
+        document.getElementById('lblParked').textContent = s.parked;
+        document.getElementById('lblCars').textContent = s.cars;
+        document.getElementById('lblTrucks').textContent = s.trucks;
+        document.getElementById('lblMoves').textContent = s.moves;
+        var ld = document.getElementById('lblDifficulty'); if (ld) ld.textContent = s.difficulty;
+        var lg = document.getElementById('lblGoal'); if (lg) lg.textContent = s.goal;
+        document.querySelector('.statsbar').setAttribute('aria-label', s.status);
+        lot.setAttribute('aria-label', s.lotLabel);
+        var sb = document.getElementById('soundBtn');
+        var sl = soundOn ? s.soundOn : s.soundOff;
+        sb.setAttribute('aria-label', sl); sb.title = sl;
+        var rb = document.getElementById('resetBtn');
+        rb.setAttribute('aria-label', s.reset); rb.title = s.reset;
+        var cb = document.getElementById('cartBtn');
+        cb.setAttribute('aria-label', s.cart); cb.title = s.cart;
+        var pb = document.getElementById('pauseBtn');
+        var pl = paused ? s.resume : s.pause;
+        pb.setAttribute('aria-label', pl); pb.title = pl;
+        var gb = document.getElementById('gateBtn');
+        gb.setAttribute('aria-label', s.gateTool); gb.title = s.gateTool;
+        var eb = document.getElementById('elderBtn');
+        eb.setAttribute('aria-label', s.elderTool); eb.title = s.elderTool;
+        var hb = document.getElementById('hammerBtn');
+        hb.setAttribute('aria-label', s.hammerTool); hb.title = s.hammerTool;
+        var bb = document.getElementById('bullBtn');
+        bb.setAttribute('aria-label', s.bullTool); bb.title = s.bullTool;
+        vehicles.forEach(function (v) {
+          v.el.setAttribute('aria-label', nameOf(v.name) + '. ' + s.hint);
+          v.el.title = nameOf(v.name);
+        });
+      }
+
+      // ---------- Vehicle artwork (top-down, front at the top) ----------
+      function shade(hex, amt) {
+        var n = parseInt(hex.slice(1), 16);
+        var r = Math.max(0, Math.min(255, (n >> 16) + amt));
+        var g = Math.max(0, Math.min(255, ((n >> 8) & 255) + amt));
+        var b = Math.max(0, Math.min(255, (n & 255) + amt));
+        return 'rgb(' + r + ',' + g + ',' + b + ')';
+      }
+      function vehicleSVG(v) {
+        var c = v.color, dark = shade(c, -55), light = shade(c, 38);
+        var wheel = '<rect x="2" y="14" width="9" height="20" rx="3" fill="#191d20"/>' +
+                    '<rect x="49" y="14" width="9" height="20" rx="3" fill="#191d20"/>' +
+                    '<rect x="2" y="66" width="9" height="20" rx="3" fill="#191d20"/>' +
+                    '<rect x="49" y="66" width="9" height="20" rx="3" fill="#191d20"/>';
+        var lights = '<circle cx="15" cy="5" r="3.4" fill="#ffe9a3"/>' +
+                     '<circle cx="45" cy="5" r="3.4" fill="#ffe9a3"/>' +
+                     '<circle cx="15" cy="95" r="3" fill="#c22e2e"/>' +
+                     '<circle cx="45" cy="95" r="3" fill="#c22e2e"/>';
+        if (v.type === 'truck') {
+          return '<svg viewBox="0 0 60 100" aria-hidden="true">' + wheel +
+            '<rect x="9" y="30" width="42" height="66" rx="5" fill="' + light + '" stroke="' + dark + '" stroke-width="2.5"/>' +
+            '<rect x="14" y="36" width="32" height="54" rx="3" fill="rgba(255,255,255,.5)"/>' +
+            '<rect x="9" y="3" width="42" height="29" rx="7" fill="' + c + '" stroke="' + dark + '" stroke-width="2.5"/>' +
+            '<rect x="14" y="9" width="32" height="10" rx="3" fill="#7dd3fc"/>' + lights + '</svg>';
+        }
+        return '<svg viewBox="0 0 60 100" aria-hidden="true">' + wheel +
+          '<rect x="8" y="3" width="44" height="94" rx="13" fill="' + c + '" stroke="' + dark + '" stroke-width="2.5"/>' +
+          '<rect x="13" y="20" width="34" height="13" rx="4" fill="#7dd3fc"/>' +
+          '<rect x="13" y="38" width="34" height="26" rx="6" fill="' + light + '"/>' +
+          '<rect x="13" y="69" width="34" height="10" rx="4" fill="#7dd3fc" opacity=".85"/>' +
+          lights + '</svg>';
+      }
+
+      // ---------- Pedestrians (tiny people strolling on the road) ----------
+      function personSVG(shirt, elderly) {
+        var hair = elderly
+          ? '<path d="M8 5a4 4 0 0 1 8 0z" fill="#e8e8e8"/>'
+          : '<path d="M8 5a4 4 0 0 1 8 0z" fill="#5b3a1e"/>';
+        var cane = elderly
+          ? '<line x1="19" y1="16" x2="21" y2="31" stroke="#8d5524" stroke-width="1.8" stroke-linecap="round"/>'
+          : '';
+        return '<svg viewBox="0 0 24 36" aria-hidden="true">' +
+          '<circle cx="12" cy="5" r="4" fill="#f2c79b"/>' + hair +
+          '<rect x="5.6" y="11" width="2.6" height="9" rx="1.3" fill="' + shirt + '"/>' +
+          '<rect x="15.8" y="11" width="2.6" height="9" rx="1.3" fill="' + shirt + '"/>' +
+          '<rect x="8" y="10" width="8" height="11" rx="3" fill="' + shirt + '"/>' +
+          '<rect x="8.6" y="21" width="2.8" height="9" rx="1.2" fill="#37474f"/>' +
+          '<rect x="12.6" y="21" width="2.8" height="9" rx="1.2" fill="#37474f"/>' + cane + '</svg>';
+      }
+      // Every pedestrian walks ON the grey road, never across the
+      // parked rows. Road geometry (fractions of the lot):
+      //   top road    y 30%-37.5%, x 24.5%-96.5%
+      //   bottom road y 70%-77.5%, x 24.5%-78.5%
+      //   left road   x 24.5%-33%, y 30%-77.5%
+      //   right road  x 70%-78.5%, y 30%-77.5%
+      //   exit road   x 85%-96.5%, y 4%-30.5%
+      // Each walker's fixed coordinate centres them on a road band
+      // and their animated range stays inside that same band.
+      // EXCEPTION — the gate walker: every exiting car MUST drive
+      // north up the exit lane (centre x = 90.75%) and out of the
+      // gate, so a pedestrian patrolling that lane would be hit by
+      // every single car and the game could never be played. The
+      // blue walker therefore keeps to the shoulder at the right
+      // edge of the exit road (left 94.2%), beside the gate but
+      // clear of the lane, so the exit is always passable. The
+      // ring-road walkers stay in the driving lanes on purpose:
+      // they are a timing hazard the player can wait out, while
+      // the gate itself can never be blocked.
+      var PED_DEFS = [
+        // Elderly person (pink, with cane) — along the bottom road.
+        { axis: 'x', pos: 'top:72.4%',  a: '27%', b: '68%', d: '38s', shirt: '#b565a7', elderly: true },
+        // Person in red — along the top road.
+        { axis: 'x', pos: 'top:32.4%',  a: '88%', b: '28%', d: '30s', shirt: '#e53935', elderly: false },
+        // Person in blue — up and down the shoulder beside the exit
+        // road at the gate, clear of the lane cars drive out through.
+        { axis: 'y', pos: 'left:94.2%', a: '6%',  b: '22%', d: '34s', shirt: '#1e88e5', elderly: false },
+        // Person in green — along the left road.
+        { axis: 'y', pos: 'left:28.1%', a: '33%', b: '68%', d: '26s', shirt: '#22c55e', elderly: false },
+        // Person in orange — along the right road.
+        { axis: 'y', pos: 'left:73.6%', a: '68%', b: '33%', d: '28s', shirt: '#fb8c00', elderly: false }
+      ];
+      function buildPeds() {
+        // Rebuild walkers for the current level: fewer + slower on
+        // beginner levels, more + faster as the level rises. The
+        // gate-shoulder walker (blue, index 2) is always kept clear
+        // of the exit lane, so the gate can never be blocked.
+        pedEls.forEach(function (el) { el.remove(); });
+        pedEls = [];
+        var cfg = levelConfig(currentLevel);
+        // Order matters for low levels: start with the two ring-road
+        // walkers furthest from the exit, add the rest as difficulty rises.
+        var order = [3, 0, 1, 4, 2];
+        var chosen = order.slice(0, cfg.peds).map(function (idx) { return PED_DEFS[idx]; });
+        chosen.forEach(function (p) {
+          var baseSecs = parseFloat(p.d) || 30;
+          var dur = (baseSecs * cfg.pedMult).toFixed(1) + 's';
+          var d = document.createElement('div');
+          d.className = 'ped ' + p.axis;
+          d.setAttribute('style', p.pos + ';--a:' + p.a + ';--b:' + p.b + ';--d:' + dur);
+          d.innerHTML = personSVG(p.shirt, p.elderly);
+          lot.appendChild(d);
+          pedEls.push(d);
+        });
+      }
+
+      // ---------- Sizing / rendering ----------
+      // Every vehicle gets exactly the same element box; its parked
+      // angle comes only from the CSS rotate() in render(), so all
+      // cars and trucks render at truly the same size.
+      function render(v) {
+        v.el.style.left = (v.x * 100) + '%';
+        v.el.style.top = (v.y * 100) + '%';
+        var s = v.dragging ? 1.08 : 1;
+        v.el.style.transform = 'translate(-50%,-50%) rotate(' + v.rot + 'deg) scale(' + s + ')';
+      }
+
+      // ---------- Sound ----------
+      function beep(freq, dur, delay, type, gain) {
+        if (!soundOn) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          var tt = audioCtx.currentTime + (delay || 0);
+          var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = type || 'square'; o.frequency.value = freq;
+          g.gain.setValueAtTime(gain || 0.045, tt);
+          g.gain.exponentialRampToValueAtTime(0.0001, tt + dur);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(tt); o.stop(tt + dur);
+        } catch (e) { /* sound is optional */ }
+      }
+      function honk() { beep(392, 0.13, 0, 'square', 0.035); beep(494, 0.13, 0, 'square', 0.035); }
+      function crashSound() {
+        // A low crunch: two dropping tones plus a short thud.
+        beep(180, 0.28, 0, 'sawtooth', 0.07);
+        beep(90, 0.4, 0.05, 'square', 0.06);
+        beep(55, 0.5, 0.12, 'triangle', 0.08);
+        beep(320, 0.16, 0.02, 'square', 0.03);
+      }
+
+      // ---------- Crash: a driving car hits a pedestrian ----------
+      // Checked every animation frame while a car is driving, using
+      // the real on-screen boxes (the pedestrians move by CSS
+      // animation, so their rect is where they actually are). Both
+      // boxes are shrunk a little so a near miss does not count —
+      // the car has to truly touch the person.
+      function checkPedHit(v) {
+        if (gameOver || levelComplete) return;
+        var forgive = levelConfig(currentLevel).forgive;
+        var vr = v.el.getBoundingClientRect();
+        var vx1 = vr.left + vr.width * forgive, vx2 = vr.right - vr.width * forgive;
+        var vy1 = vr.top + vr.height * forgive, vy2 = vr.bottom - vr.height * forgive;
+        for (var i = 0; i < pedEls.length; i++) {
+          var pr = pedEls[i].getBoundingClientRect();
+          var px1 = pr.left + pr.width * 0.12, px2 = pr.right - pr.width * 0.12;
+          var py1 = pr.top + pr.height * 0.12, py2 = pr.bottom - pr.height * 0.12;
+          if (vx1 < px2 && vx2 > px1 && vy1 < py2 && vy2 > py1) {
+            triggerCrash(v, pedEls[i], pr);
+            return;
+          }
+        }
+      }
+
+      function triggerCrash(v, pedEl, pedRect) {
+        if (gameOver) return;
+        gameOver = true;
+        // Stop every car that is driving, including this one.
+        vehicles.forEach(function (u) {
+          if (u.driveRaf) { cancelAnimationFrame(u.driveRaf); u.driveRaf = null; }
+          u.driving = false;
+          u.el.classList.remove('driving');
+        });
+        if (dragState) { dragState.v.dragging = false; dragState.v.el.classList.remove('dragging'); dragState = null; }
+        // Crash scene: lot freezes, the hit pedestrian topples over,
+        // the car sits tilted at the impact point, and the starburst
+        // pops right where they met.
+        lot.classList.add('crashed');
+        pedEl.classList.add('hit');
+        v.el.classList.add('crashed-vehicle');
+        v.el.style.transform = 'translate(-50%,-50%) rotate(' + (v.rot + 30) + 'deg)';
+        var lotRect = lot.getBoundingClientRect();
+        var cx = ((pedRect.left + pedRect.width / 2) - lotRect.left) / lotRect.width * 100;
+        var cy = ((pedRect.top + pedRect.height / 2) - lotRect.top) / lotRect.height * 100;
+        crashBurst.style.left = cx + '%';
+        crashBurst.style.top = cy + '%';
+        crashBurst.classList.add('show');
+        crashSound();
+        // Let the player see the crash scene, then: game over.
+        if (gameOverTimer) clearTimeout(gameOverTimer);
+        gameOverTimer = setTimeout(function () {
+          gameOverOverlay.classList.add('show');
+          var btn = document.getElementById('gameOverRestart');
+          if (btn) btn.focus();
+        }, 1500);
+      }
+
+      function clearCrash() {
+        gameOver = false;
+        levelComplete = false;
+        if (gameOverTimer) { clearTimeout(gameOverTimer); gameOverTimer = null; }
+        if (levelCompleteTimer) { clearTimeout(levelCompleteTimer); levelCompleteTimer = null; }
+        lot.classList.remove('crashed');
+        crashBurst.classList.remove('show');
+        gameOverOverlay.classList.remove('show');
+        levelCompleteOverlay.classList.remove('show');
+        pedEls.forEach(function (p) { p.classList.remove('hit'); });
+        vehicles.forEach(function (u) { u.el.classList.remove('crashed-vehicle'); });
+      }
+      // ---- Win check: lot empty = level finished ----
+      function checkLevelComplete() {
+        if (gameOver || levelComplete) return;
+        if (vehicles.length !== 0) return;
+        levelComplete = true;
+        updateLevelUI();
+        beep(523, 0.12, 0, 'triangle', 0.05);
+        beep(659, 0.12, 0.12, 'triangle', 0.05);
+        beep(784, 0.18, 0.24, 'triangle', 0.05);
+        toast(t().clearedToast(moveCount, currentLevel), 2600);
+        if (levelCompleteTimer) clearTimeout(levelCompleteTimer);
+        levelCompleteTimer = setTimeout(function () {
+          updateLevelUI();
+          levelCompleteOverlay.classList.add('show');
+          var btn = document.getElementById('nextLevelBtn');
+          if (btn) btn.focus();
+        }, 650);
+      }
+      function goToNextLevel() {
+        currentLevel++;
+        clearCrash();
+        buildPeds();
+        buildLot();
+        applyLang();
+        toast(t().fresh(vehicles.length));
+      }
+
+      // ---------- Toast ----------
+      function toast(msg, ms) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, ms || 2200);
+      }
+
+      // ---------- Nudge to drive ----------
+      // Press a vehicle and drag it just a little (past a small
+      // threshold) and it immediately drives itself to the exit:
+      // it pulls onto the grey road, follows the road the shorter
+      // way around the centre island to the exit road at the top
+      // right, the gate arm lifts, and it drives out of the lot.
+      var dragState = null;
+      function startDrag(v, evt) {
+        if (gameOver || levelComplete || v.driving) return;
+        dragState = { v: v, sx: evt.clientX, sy: evt.clientY };
+        v.dragging = true;
+        v.el.classList.add('dragging');
+        try { v.el.setPointerCapture(evt.pointerId); } catch (e) {}
+        honk();
+        render(v);
+      }
+      function moveDrag(evt) {
+        if (!dragState) return;
+        var pulled = Math.hypot(evt.clientX - dragState.sx, evt.clientY - dragState.sy);
+        if (pulled < levelConfig(currentLevel).dragPx) return;   // beginner levels need an even tinier drag
+        var v = dragState.v;
+        dragState = null;
+        v.dragging = false;
+        v.el.classList.remove('dragging');
+        render(v);
+        driveToExit(v);
+      }
+      function endDrag() {
+        if (!dragState) return;
+        var v = dragState.v;
+        dragState = null;
+        v.dragging = false;
+        v.el.classList.remove('dragging');
+        render(v);
+      }
+      lot.addEventListener('pointermove', moveDrag);
+      lot.addEventListener('pointerup', endDrag);
+      lot.addEventListener('pointercancel', endDrag);
+
+      // ---------- Driving to the exit ----------
+      // Road centre-line graph, in fractions of the lot. The ring
+      // road wraps the centre island; J is where the exit road
+      // branches off the top road, and OUT is just past the gate.
+      var ROAD_NODES = {
+        TL: { x: 0.2875, y: 0.3375 }, TR: { x: 0.7425, y: 0.3375 },
+        BR: { x: 0.7425, y: 0.7375 }, BL: { x: 0.2875, y: 0.7375 },
+        J:  { x: 0.9075, y: 0.3375 }
+      };
+      var ROAD_EDGES = {
+        TL: ['TR', 'BL'], TR: ['TL', 'J', 'BR'],
+        BR: ['TR', 'BL'], BL: ['BR', 'TL'], J: ['TR']
+      };
+      var ROAD_SEGS = [['TL', 'TR'], ['TR', 'J'], ['TR', 'BR'], ['BR', 'BL'], ['BL', 'TL']];
+      var GATE_OUT = { x: 0.9075, y: -0.07 };
+
+      // Shortest route between two road junctions (tiny graph, so
+      // a plain Dijkstra pass is plenty).
+      function nodePath(from, to) {
+        var dist = {}, prev = {}, open = Object.keys(ROAD_NODES), k;
+        for (k in ROAD_NODES) dist[k] = Infinity;
+        dist[from] = 0;
+        while (open.length) {
+          var bi = 0;
+          for (var i = 1; i < open.length; i++) if (dist[open[i]] < dist[open[bi]]) bi = i;
+          var u = open.splice(bi, 1)[0];
+          if (u === to) break;
+          ROAD_EDGES[u].forEach(function (w) {
+            var d = dist[u] + Math.hypot(ROAD_NODES[w].x - ROAD_NODES[u].x, ROAD_NODES[w].y - ROAD_NODES[u].y);
+            if (d < dist[w]) { dist[w] = d; prev[w] = u; }
+          });
+        }
+        var path = [to], cur = to, guard = 0;
+        while (cur !== from && prev[cur] !== undefined && guard++ < 12) { cur = prev[cur]; path.unshift(cur); }
+        return path;
+      }
+
+      // Waypoints from a parked spot to out of the gate: straight
+      // to the nearest point on the road, then along the road the
+      // shorter way (try both ends of that road stretch) to the
+      // exit junction, then north through the gate.
+      function exitPath(px, py) {
+        var best = null;
+        ROAD_SEGS.forEach(function (seg) {
+          var a = ROAD_NODES[seg[0]], b = ROAD_NODES[seg[1]];
+          var abx = b.x - a.x, aby = b.y - a.y;
+          var len2 = abx * abx + aby * aby;
+          var tt = len2 ? ((px - a.x) * abx + (py - a.y) * aby) / len2 : 0;
+          tt = Math.max(0, Math.min(1, tt));
+          var ex = a.x + abx * tt, ey = a.y + aby * tt;
+          var d = Math.hypot(px - ex, py - ey);
+          if (!best || d < best.d) best = { d: d, ex: ex, ey: ey, ends: seg };
+        });
+        var options = best.ends.map(function (endKey) {
+          var keys = nodePath(endKey, 'J');
+          var pts = [{ x: px, y: py }, { x: best.ex, y: best.ey }];
+          keys.forEach(function (k) { pts.push({ x: ROAD_NODES[k].x, y: ROAD_NODES[k].y }); });
+          pts.push({ x: GATE_OUT.x, y: GATE_OUT.y });
+          var total = 0;
+          for (var i = 0; i < pts.length - 1; i++) total += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+          return { pts: pts, total: total };
+        });
+        options.sort(function (a, b) { return a.total - b.total; });
+        // Drop waypoints that sit on top of each other.
+        var out = [];
+        options[0].pts.forEach(function (p) {
+          var lastP = out[out.length - 1];
+          if (!lastP || Math.hypot(p.x - lastP.x, p.y - lastP.y) > 0.001) out.push(p);
+        });
+        return out;
+      }
+
+      function driveToExit(v) {
+        if (v.driving) return;
+        var pts = exitPath(v.x, v.y);
+        if (pts.length < 2) return;
+        v.driving = true;
+        v.el.classList.add('driving');
+        moveCount++;
+        updateStats();
+        beep(330, 0.1, 0, 'triangle', 0.04);
+        var segs = [], total = 0, i;
+        for (i = 0; i < pts.length - 1; i++) {
+          var len = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+          segs.push(len); total += len;
+        }
+        var dist = 0, last = null, SPEED = levelConfig(currentLevel).speed;   // slower on beginner levels
+        function step(ts) {
+          if (!v.el.isConnected) { v.driveRaf = null; return; }   // lot was reset mid-drive
+          if (!last) last = ts;
+          var dt = Math.min(0.05, (ts - last) / 1000);
+          last = ts;
+          dist += SPEED * dt;
+          if (dist >= total) { finishExit(v); return; }
+          var acc = 0, idx = 0;
+          while (idx < segs.length - 1 && acc + segs[idx] < dist) { acc += segs[idx]; idx++; }
+          var a = pts[idx], b = pts[idx + 1];
+          var f = segs[idx] ? (dist - acc) / segs[idx] : 0;
+          v.x = a.x + (b.x - a.x) * f;
+          v.y = a.y + (b.y - a.y) * f;
+          // Steer smoothly toward the direction of travel.
+          var dx = b.x - a.x, dy = b.y - a.y;
+          if (dx || dy) {
+            var target = Math.atan2(dx, -dy) * 180 / Math.PI;
+            var diff = ((target - v.rot + 540) % 360) - 180;
+            v.rot += diff * Math.min(1, dt * 10);
+          }
+          if (idx === segs.length - 1) gateArm.classList.add('open');   // last leg: out through the gate
+          render(v);
+          checkPedHit(v);   // hitting a pedestrian ends the game
+          if (gameOver) { v.driveRaf = null; return; }
+          v.driveRaf = requestAnimationFrame(step);
+        }
+        v.driveRaf = requestAnimationFrame(step);
+      }
+      function finishExit(v) {
+        v.driveRaf = null;
+        if (v.stallEl) v.stallEl.remove();
+        v.el.remove();
+        var i = vehicles.indexOf(v);
+        if (i >= 0) vehicles.splice(i, 1);
+        updateStats();
+        beep(520, 0.1, 0, 'triangle', 0.03);
+        setTimeout(function () { if (!gateOpen) gateArm.classList.remove('open'); }, 600);
+        checkLevelComplete();
+      }
+
+      // ---------- Power-ups ----------
+      function setTool(name) {
+        activeTool = (name && activeTool !== name) ? name : null;
+        document.getElementById('hammerBtn').classList.toggle('active', activeTool === 'hammer');
+        document.getElementById('bullBtn').classList.toggle('active', activeTool === 'bulldozer');
+        document.getElementById('hammerBtn').setAttribute('aria-pressed', activeTool === 'hammer' ? 'true' : 'false');
+        document.getElementById('bullBtn').setAttribute('aria-pressed', activeTool === 'bulldozer' ? 'true' : 'false');
+      }
+      function removeVehicles(list) {
+        list.slice().forEach(function (v) {
+          v.el.remove();
+          if (v.stallEl) v.stallEl.remove();
+          var i = vehicles.indexOf(v);
+          if (i >= 0) vehicles.splice(i, 1);
+        });
+        updateStats();
+        beep(160, 0.15, 0, 'square', 0.05);
+        toast(t().removed(list.length));
+        checkLevelComplete();
+      }
+
+      // ---------- Build the lot ----------
+      function buildLot() {
+        vehicles.forEach(function (v) {
+          if (v.driveRaf) cancelAnimationFrame(v.driveRaf);
+          v.el.remove();
+          if (v.stallEl) v.stallEl.remove();
+        });
+        vehicles = [];
+        moveCount = 0;
+
+        // Leafy trees around the edges, like the picture border.
+        lot.querySelectorAll('.bush').forEach(function (b) { b.remove(); });
+        [[0.018, 0.030, 36], [0.982, 0.030, 32], [0.018, 0.970, 32], [0.982, 0.970, 36],
+         [0.012, 0.440, 28], [0.988, 0.620, 30], [0.300, 0.982, 26], [0.700, 0.018, 26]].forEach(function (b) {
+          var d = document.createElement('div');
+          d.className = 'bush';
+          d.style.left = (b[0] * 100) + '%'; d.style.top = (b[1] * 100) + '%';
+          d.style.width = b[2] + 'px'; d.style.height = b[2] + 'px';
+          d.style.transform = 'translate(-50%,-50%)';
+          lot.appendChild(d);
+        });
+
+        defsForLevel(currentLevel).forEach(function (def, i) {
+          var sideways = def.rot === 90 || def.rot === 270;
+          // Painted stall under the vehicle.
+          var stall = document.createElement('div');
+          stall.className = 'stall';
+          stall.style.left = (def.x * 100) + '%';
+          stall.style.top = (def.y * 100) + '%';
+          stall.style.width = sideways ? '5.0%' : '2.8%';
+          stall.style.height = sideways ? '4.0%' : '6.6%';
+          lot.appendChild(stall);
+
+          var el = document.createElement('div');
+          el.className = 'vehicle' + (def.type === 'truck' ? ' truck' : '');
+          el.setAttribute('role', 'button');
+          el.setAttribute('tabindex', '0');
+          var v = {
+            id: i, type: def.type, color: def.color, name: def.name,
+            home: { x: def.x, y: def.y },
+            x: def.x, y: def.y, rot: def.rot,
+            dragging: false, el: el, stallEl: stall
+          };
+          el.innerHTML = vehicleSVG(v);
+          el.style.width = '2.4%';
+          el.style.height = '5.6%';
+          render(v);
+          lot.appendChild(el);
+          el.addEventListener('pointerdown', function (evt) {
+            evt.preventDefault();
+            if (gameOver || levelComplete) return;
+            if (activeTool === 'hammer') { removeVehicles([v]); setTool(null); return; }
+            if (activeTool === 'bulldozer') {
+              var row = vehicles.filter(function (u) {
+                return Math.abs(u.home.y - v.home.y) < 0.012 && ((u.rot === 90) === (v.rot === 90));
+              });
+              removeVehicles(row); setTool(null); return;
+            }
+            startDrag(v, evt);
+          });
+          vehicles.push(v);
+        });
+        updateStats();
+      }
+
+      function updateStats() {
+        var cars = vehicles.filter(function (v) { return v.type === 'car'; }).length;
+        statParked.textContent = vehicles.length;
+        statCars.textContent = cars;
+        statTrucks.textContent = vehicles.length - cars;
+        statMoves.textContent = moveCount;
+      }
+
+      document.getElementById('resetBtn').addEventListener('click', function () { setTool(null); clearCrash(); buildPeds(); buildLot(); applyLang(); toast(t().fresh(vehicles.length)); });
+      document.getElementById('gameOverRestart').addEventListener('click', function () { setTool(null); clearCrash(); buildPeds(); buildLot(); applyLang(); toast(t().fresh(vehicles.length)); });
+      document.getElementById('nextLevelBtn').addEventListener('click', function () { setTool(null); goToNextLevel(); });
+      document.getElementById('cartBtn').addEventListener('click', function () { toast(t().cartEmpty); });
+      document.getElementById('soundBtn').addEventListener('click', function () {
+        soundOn = !soundOn;
+        this.classList.toggle('muted', !soundOn);
+        this.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+        var lbl = soundOn ? t().soundOn : t().soundOff;
+        this.setAttribute('aria-label', lbl); this.title = lbl;
+        if (soundOn) honk();
+      });
+      document.getElementById('langBtn').addEventListener('click', function () {
+        lang = lang === 'en' ? 'zh' : 'en';
+        try { localStorage.setItem('parkingLotLang', lang); } catch (e) {}
+        applyLang();
+      });
+      document.getElementById('pauseBtn').addEventListener('click', function () {
+        paused = !paused;
+        lot.classList.toggle('paused', paused);
+        this.classList.toggle('is-paused', paused);
+        this.setAttribute('aria-pressed', paused ? 'true' : 'false');
+        var lbl = paused ? t().resume : t().pause;
+        this.setAttribute('aria-label', lbl); this.title = lbl;
+        toast(paused ? t().pausedMsg : t().resumedMsg);
+      });
+      document.getElementById('gateBtn').addEventListener('click', function () {
+        gateOpen = !gateOpen;
+        gateArm.classList.toggle('open', gateOpen);
+        this.classList.toggle('active', gateOpen);
+        this.setAttribute('aria-pressed', gateOpen ? 'true' : 'false');
+        beep(gateOpen ? 660 : 440, 0.12, 0, 'square', 0.04);
+        toast(gateOpen ? t().gateOpenMsg : t().gateClosedMsg);
+      });
+      document.getElementById('elderBtn').addEventListener('click', function () {
+        yieldOn = !yieldOn;
+        lot.classList.toggle('yield', yieldOn);
+        this.classList.toggle('active', yieldOn);
+        this.setAttribute('aria-pressed', yieldOn ? 'true' : 'false');
+        toast(yieldOn ? t().elderOnMsg : t().elderOffMsg);
+      });
+      document.getElementById('hammerBtn').addEventListener('click', function () {
+        setTool('hammer');
+        if (activeTool === 'hammer') toast(t().hammerHint);
+      });
+      document.getElementById('bullBtn').addEventListener('click', function () {
+        setTool('bulldozer');
+        if (activeTool === 'bulldozer') toast(t().bullHint);
+      });
+
+      buildLot();
+      buildPeds();
+      applyLang();
+    </script>
+  </body>
+</html>
